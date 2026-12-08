@@ -30,5 +30,6 @@ export function useCalculation(id: string | null) {
     if(id) void request(id,false); else setState(empty(null));
     return ()=>{serial.current++;controller.current?.abort();busy.current=false;};
   },[id,request]);
-  return {...(state.key===id?state:empty(id)), reload:()=>{if(id&&!busy.current) void request(id,false);}, calculate:()=>{if(id) void request(id,true);}};
+  return {...(state.key===id?state:empty(id)), reload:()=>id&&!busy.current?request(id,false):Promise.resolve(),
+    calculate:()=>id?request(id,true):Promise.resolve()};
 }
