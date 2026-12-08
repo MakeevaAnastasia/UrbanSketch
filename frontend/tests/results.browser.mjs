@@ -68,6 +68,10 @@ function mockResults({mode,a,b}){
  window.fetch=async(input,options={})=>{
   const path=new URL(typeof input==='string'?input:input.url,location.href).pathname;
   const list=path.match(/^\/api\/concepts\/([^/]+)\/financial-models$/);if(list)return Response.json(models.filter(m=>m.conceptVariantId===list[1]));
+  const flows=path.match(/^\/api\/financial-models\/([^/]+)\/cash-flows$/);
+  if(flows&&models.some(m=>m.id===flows[1]))return Response.json({modelId:flows[1],projectDuration:3,maxPeriods:100,
+   allocationState:'not_configured',allocationRevision:null,configuredDuration:null,periods:[],financialCalculationState:'not_calculated',
+   missingInputs:[],resultState:'not_calculated',result:null,restrictionCode:null});
   const match=path.match(/^\/api\/financial-models\/([^/]+)(?:\/(calculation|calculate))?$/);if(!match)return original(input,options);
   if(!match[2])return Response.json(models.find(m=>m.id===match[1]));
   const post=match[2]==='calculate';if(post){window.__results.posts++;await new Promise(r=>setTimeout(r,100));}

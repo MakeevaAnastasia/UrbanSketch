@@ -31,15 +31,41 @@ static async Task NotFound(HttpClient client, string path)
     using var response = await client.GetAsync(path);
     Assert(response.StatusCode == HttpStatusCode.NotFound, $"Expected HTTP 404, got {(int)response.StatusCode}");
 }
-if (args is ["--calculation-postgres"])
+if (args is ["--comparison-unit"])
+{
+    await FinancialComparisonServiceTests.RunAsync(Test);
+    Console.WriteLine($"Comparison service tests: {total}; failures: {failures}");
+    return failures == 0 ? 0 : 1;
+}
+if (args is ["--calculation-postgres" or "--cashflow-postgres" or "--comparison-postgres"])
 {
     var testConnection = Environment.GetEnvironmentVariable("URBANSKETCH_CALCULATION_TEST_CONNECTION")
         ?? throw new InvalidOperationException("Explicit isolated test connection required.");
     var target = new Npgsql.NpgsqlConnectionStringBuilder(testConnection);
     if (target.Host != "127.0.0.1" || target.Port == 5432 || target.Database != "urbansketch_migration_test")
         throw new InvalidOperationException("Only the dedicated loopback test PostgreSQL on a separate port is allowed.");
-    await CalculationApiTests.RunAsync(Test, testConnection, true);
-    Console.WriteLine($"PostgreSQL calculation API tests: {total}; failures: {failures}");
+    if (args[0] == "--comparison-postgres")
+        await FinancialComparisonApiTests.RunAsync(Test, testConnection, true);
+    else if (args[0] == "--cashflow-postgres")
+        await CashFlowApiTests.RunAsync(Test, testConnection, true);
+    else
+        await CalculationApiTests.RunAsync(Test, testConnection, true);
+    Console.WriteLine($"PostgreSQL {args[0]} tests: {total}; failures: {failures}");
+    return failures == 0 ? 0 : 1;
+}
+if (args is ["--cashflow-sqlite" or "--comparison-sqlite"])
+{
+    await using var database = await LocalDatabase.CreateAsync();
+    if (args[0] == "--comparison-sqlite")
+    {
+        await FinancialComparisonApiTests.RunAsync(Test, LocalDatabase.TransactionalConnection());
+        Console.WriteLine($"SQLite comparison API tests: {total}; failures: {failures}");
+    }
+    else
+    {
+        await CashFlowApiTests.RunAsync(Test, LocalDatabase.TransactionalConnection());
+        Console.WriteLine($"SQLite cash flow API tests: {total}; failures: {failures}");
+    }
     return failures == 0 ? 0 : 1;
 }
 try

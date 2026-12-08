@@ -1,58 +1,54 @@
-# UrbanSketch.pro — финансовая оценка концепции застройки
+# UrbanSketch — финансовая оценка концепции застройки
 
-Учебный веб-модуль предварительной финансовой оценки проектов по ТЭП концепции
-и пользовательским параметрам. Предназначен для архитекторов, девелоперов
-и инвесторов; бухгалтерский и налоговый учёт в объём не входят.
+Учебный локальный прототип для архитекторов, девелоперов и инвесторов. Он помогает оценить затраты, выручку и прибыль проекта по технико-экономическим показателям (ТЭП) и сравнить варианты застройки. Тестовые ТЭП загружаются из JSON. Проект работает самостоятельно, интеграция с действующей платформой UrbanSketch.pro остаётся перспективой.
 
-**Состояние: техническая приёмка спринта 2 «Данные и базовая функциональность»
-(2–13 ноября 2026 года) завершена с замечаниями.** Работают загрузка ТЭП,
-выбор концепции и хранение финансовых параметров. Расчётов пока нет.
-См. [приёмку](docs/17_sprint_2_acceptance.md) и [открытые замечания](docs/18_sprint_2_open_issues.md).
+**Спринт 4 прошёл техническую приёмку.** Работают финансовые модели, основные расчёты, годовые денежные потоки с таблицей и графиком и сравнение концепций. Экспорт CSV запланирован на спринт 5. [Матрица требований и результаты приёмки](docs/37_sprint_4_acceptance.md)
 
-## Стек, структура и реализованные функции
+## Четыре экрана
 
-Backend: .NET SDK 10, ASP.NET Core, EF Core 10, Npgsql, PostgreSQL 17.
-Frontend: React 19, TypeScript 5.9, Vite 7, Tailwind CSS 4.
-Инфраструктура: Docker Desktop/Compose. Проверки: node:test, headless Chrome/CDP,
-консольные .NET-проекты HTTP и импорта. Локально проверены Node 24.22.1 и npm 11.19.1.
+| Экран | Возможности |
+| --- | --- |
+| Исходные данные | Выбор проекта и концепции, просмотр ТЭП. Неизвестные значения отображаются отдельно от нулевых. |
+| Финансовые параметры | Создание, открытие, редактирование и удаление нескольких моделей концепции. Ручной ввод строительных площадей, тарифов, цен продажи, расходов и срока. |
+| Результаты расчёта | Затраты, потенциальная выручка, прибыль, ROI и рентабельность продаж. Годовые доли, рассчитанная таблица и график потоков находятся на этом же экране. |
+| Сравнение концепций | Явный выбор одной модели для каждой из 2–20 разных концепций одного проекта, пять критериев, таблица и выделение всех лидеров по выбранному критерию. |
+
+Основной калькулятор использует строительные площади для затрат, реализуемые — для выручки. Актуальность сохранённых снимков проверяется по хешу входов. Для потоков доли затрат и поступлений задаются независимо на каждый год, каждая сумма должна равняться 100%. Сервер считает в `decimal`, распределяет копейки по наибольшим дробным остаткам и сохраняет чистый и накопленный потоки. Сравнение использует актуальные основные результаты, для затрат выбирает минимум, для остальных показателей максимум. При менее чем двух сопоставимых значениях победителя нет. [Финансовые правила](docs/04_financial_rules.md) · [Архитектура](docs/05_architecture.md)
+
+## Стек и структура
+
+Проверенные версии среды и зависимостей приведены для воспроизведения. Диапазоны пакетов .NET заданы в проектах, frontend устанавливается из lock-файла.
+
+| Слой | Версии |
+| --- | --- |
+| Backend | .NET SDK 10.0.401, ASP.NET Core 10, EF Core и dotnet-ef 10.0.15, Npgsql и провайдер EF Core 10.0.4 |
+| Frontend | React 19.3.1, TypeScript 5.9.3, Vite 7.3.7, Tailwind CSS 4.3.3 |
+| Локальная среда | Node 24.22.1, npm 11.19.1, PostgreSQL 17.11, Docker Engine 29.9.2, Compose 5.6.1 |
+| Проверки | node:test, Chrome/CDP, консольные .NET-наборы, SQLite и PostgreSQL |
 
 ```text
 backend/UrbanSketch.Financial.Api/
-  Data/             FinancialDbContext, миграции, импорт JSON
-  Dtos/             контракты запросов и ответов
-  Endpoints/        API проектов, концепций и финансовых моделей
-  Models/           Project, ConceptVariant, FinancialModel, CashFlow
-  Validation/       обязательность, диапазоны, точные decimal
-frontend/src/       экраны, API-клиенты, hooks, валидация формы
-frontend/tests/     Node и браузерные сценарии
-infrastructure/     Compose и .env.example
-database/seed/      concepts.json с демонстрационными ТЭП
-database/schema.sql исторический проект БД первого спринта
-database/erd.mmd    историческая ER-схема
-docs/               проектирование и отчёты этапов 01–18
-mockups/index.html  автономный макет первого спринта
-tests/UrbanSketch.Financial.ApiTests/   HTTP-проверки с PostgreSQL
-tests/UrbanSketch.Financial.SeedTests/  проверки импортёра
-tests/reference_case.py                эталон чисел, не код расчётов модуля
+  Calculations/    формулы, сравнение и проверка актуальности
+  Data/            EF Core, миграции, импорт ТЭП
+  Dtos/            HTTP-контракты
+  Endpoints/       REST API
+  Models/          сущности
+  Validation/      валидация JSON и десятичных значений
+frontend/src/      экраны React, API-клиенты, состояние и форматирование
+frontend/tests/    unit-тесты и браузерные сценарии
+tests/             .NET-тесты расчётов, импорта, сравнения и HTTP
+infrastructure/    Docker Compose и шаблон .env
+database/seed/     учебные ТЭП из JSON
+database/          актуальная ER-диаграмма и описание, исторический DDL
+docs/              требования, техническая документация и отчёты
+mockups/           исторические макеты спринта 1
 ```
 
-В спринте 1 подготовлены требования, сценарии, словарь данных, формулы,
-архитектура, проект БД, четыре макета и каркас приложения. Документы 01–08
-и автономный макет сохраняют исторические обозначения первого спринта.
+## Локальный запуск
 
-В спринте 2 созданы четыре таблицы и InitialCreate, импорт JSON,
-GET проектов/концепций, CRUD финансовых моделей. В UI работают выбор
-проекта/концепции, 11 ТЭП, девять финансовых параметров, сохранение, открытие,
-редактирование, несколько моделей на концепцию, удаление с подтверждением,
-защита несохранённого ввода и обработка ошибок API.
+Команды рассчитаны на PowerShell из корня репозитория. Нужны .NET SDK 10, Node/npm, доступный Docker с Compose и `dotnet-ef`. Для браузерных тестов нужен Chrome.
 
-## Первоначальная настройка
-
-Команды — **PowerShell из корня репозитория**, кроме блоков с `Push-Location`.
-Используется `npm.cmd`, чтобы не менять execution policy для npm.ps1.
-Нужны .NET SDK 10, Node/npm и запущенный Docker Desktop с Compose.
-
-### PostgreSQL
+### PostgreSQL и зависимости
 
 ```powershell
 if (-not (Test-Path infrastructure/.env)) {
@@ -60,172 +56,100 @@ if (-not (Test-Path infrastructure/.env)) {
 }
 ```
 
-В локальном env замените шаблон пароля `CHANGE_ME_FOR_LOCAL_ONLY`.
-База — `urbansketch_financial`, пользователь по образцу — `urbansketch_local`.
-Если контейнер уже инициализирован, используйте действующие учётные данные:
-изменение env не меняет пароль в существующем томе. Том не пересоздавайте.
+В локальном `.env` задайте пароль вместо шаблона. Имя БД по умолчанию — `urbansketch_financial`, пользователь из шаблона — `urbansketch_local`. Для существующего тома используйте действующие учётные данные, так как редактирование `.env` не меняет пароль в уже инициализированной БД.
 
 ```powershell
-docker compose -f infrastructure/docker-compose.yml up -d
-docker compose -f infrastructure/docker-compose.yml ps
-```
-
-Дождитесь `healthy`. PostgreSQL доступна на **127.0.0.1:5432**; данные хранятся
-в Docker volume `pgdata`. ASP.NET Core сам не читает `infrastructure/.env`.
-
-### Зависимости и User Secrets
-
-```powershell
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml up -d
+docker compose --env-file infrastructure/.env -f infrastructure/docker-compose.yml ps
 dotnet restore backend/UrbanSketch.Financial.Api
 Push-Location frontend
 npm.cmd ci
 Pop-Location
 ```
 
-UserSecretsId уже задан в csproj. Введите действующие значения из локального
-env: пароль вводится скрыто, JSON передаётся через stdin без временного файла.
-Не выводите переменные с секретом и не публикуйте `dotnet user-secrets list`.
+Дождитесь `healthy`. PostgreSQL опубликована на `127.0.0.1:5432`, данные находятся в томе Compose `pgdata`. Backend читает строку подключения из User Secrets в Development или из переменной процесса `ConnectionStrings__DefaultConnection`.
+
+### User Secrets
+
+В следующем блоке пароль вводится скрыто, а секрет передаётся по stdin. Значение хранится вне репозитория. Для локальной работы используйте настройку в отдельном терминале PowerShell.
 
 ```powershell
-$pgUser = Read-Host 'POSTGRES_USER из локальной конфигурации'
-$pgPassword = Read-Host 'Действующий POSTGRES_PASSWORD' -AsSecureString
-$localConnection = [System.Data.Common.DbConnectionStringBuilder]::new()
-$previousOutputEncoding = $OutputEncoding
+$urbanPgUser = Read-Host 'POSTGRES_USER из локальной конфигурации'
+$urbanPgPassword = Read-Host 'Действующий POSTGRES_PASSWORD' -AsSecureString
+$urbanConnection = [System.Data.Common.DbConnectionStringBuilder]::new()
+$urbanPreviousEncoding = $OutputEncoding
 try {
     $OutputEncoding = [Text.UTF8Encoding]::new($false)
-    $localConnection['Host'] = '127.0.0.1'
-    $localConnection['Port'] = '5432'
-    $localConnection['Database'] = 'urbansketch_financial'
-    $localConnection['Username'] = $pgUser
-    $localConnection['Password'] = [Net.NetworkCredential]::new('', $pgPassword).Password
-    $secretJson = @{ ConnectionStrings = @{
-        DefaultConnection = $localConnection.ConnectionString
+    $urbanConnection['Host'] = '127.0.0.1'
+    $urbanConnection['Port'] = '5432'
+    $urbanConnection['Database'] = 'urbansketch_financial'
+    $urbanConnection['Username'] = $urbanPgUser
+    $urbanConnection['Password'] = [Net.NetworkCredential]::new('', $urbanPgPassword).Password
+    $urbanSecretJson = @{ ConnectionStrings = @{
+        DefaultConnection = $urbanConnection.ConnectionString
     }} | ConvertTo-Json -Depth 3 -Compress
-    $secretJson | dotnet user-secrets set --project backend/UrbanSketch.Financial.Api
+    $urbanSecretJson | dotnet user-secrets set --project backend/UrbanSketch.Financial.Api
     if ($LASTEXITCODE -ne 0) { throw 'Не удалось сохранить User Secrets' }
 }
 finally {
-    $OutputEncoding = $previousOutputEncoding
-    $localConnection.Clear()
-    Remove-Variable secretJson, pgPassword -ErrorAction SilentlyContinue
+    $OutputEncoding = $urbanPreviousEncoding
+    $urbanConnection.Clear()
+    Remove-Variable urbanSecretJson, urbanPgPassword, urbanPgUser -ErrorAction SilentlyContinue
 }
 ```
 
-Ключ — `ConnectionStrings:DefaultConnection`. User Secrets находятся вне Git
-и автоматически читаются в **Development**. Альтернатива — переменная окружения
-`ConnectionStrings__DefaultConnection`. Не помещайте её значение в исходники,
-appsettings или frontend `VITE_*`. User Secrets используются для разработки.
+### Миграции и тестовые ТЭП
 
-### Существующая миграция
+Сначала проверьте, что строка подключения указывает на предназначенную для запуска локальную БД. Для существующей базы с ценными данными подготовьте резервную копию перед обновлением.
 
 ```powershell
 $env:ASPNETCORE_ENVIRONMENT = 'Development'
 $env:DOTNET_ENVIRONMENT = 'Development'
 dotnet ef --version
-```
-
-Если инструмента нет: `dotnet tool install --global dotnet-ef --version 10.0.15`.
-Установленную версию сверяйте с EF Core проекта. Переменные выше действуют
-только в текущем процессе PowerShell, не глобально в Windows.
-
-Перед записью подтвердите локальные host/port/database и состояние БД.
-InitialCreate проверена для пустой локальной БД; при неожиданной схеме/данных
-остановитесь. Сначала проверьте список миграций:
-
-```powershell
 dotnet ef migrations list --project backend/UrbanSketch.Financial.Api
 dotnet ef migrations has-pending-model-changes --project backend/UrbanSketch.Financial.Api
+dotnet ef database update --project backend/UrbanSketch.Financial.Api
 ```
 
-В текущем проекте подготовлена только InitialCreate. Если нет более поздних
-применённых миграций, примените существующую:
+При отсутствии инструмента установите `dotnet tool install --global dotnet-ef --version 10.0.15`. Обновление последовательно применяет четыре миграции до `20261204111338_AddCashFlowMetadata`. При старте backend миграции автоматически не применяются. Структурой управляет EF Core. [Схема и миграции](database/schema.md) · [Исторический DDL спринта 1](database/schema.sql)
 
-```powershell
-dotnet ef database update 20261111075406_InitialCreate --project backend/UrbanSketch.Financial.Api
-```
-
-Уже применённая InitialCreate не создаёт таблицы повторно. Новые миграции для
-запуска не нужны; при старте они не применяются автоматически. Текущая схема:
-`projects`, `concept_variants`, `financial_models`, `cash_flows`, служебная
-`__EFMigrationsHistory`. **Не исполняйте исторический `database/schema.sql`
-поверх схемы EF Core.** См. документы [09](docs/09_persistence_setup.md),
-[10](docs/10_initial_migration_review.md), [11](docs/11_database_migration_result.md).
-
-### Демонстрационные ТЭП
-
-После миграции, в Development:
+Для первой загрузки ТЭП в предназначенную для этого локальную `urbansketch_financial` на порту 5432, после миграций и в Development:
 
 ```powershell
 dotnet run --project backend/UrbanSketch.Financial.Api --no-launch-profile -- --seed-tep ((Resolve-Path database/seed/concepts.json).Path)
 ```
 
-CLI ограничена локальной БД проекта. Повторный импорт пропускает существующие
-ID без перезаписи; финансовые модели/потоки не создаёт. Автоматического импорта
-при старте нет. См. [12](docs/12_tep_json_import.md).
+Импортёр пропускает существующие идентификаторы без перезаписи. Обычная фикстура содержит А с ТЭП 1000 м² жилья, 200 м² коммерции и 20 машино-местами, Б с 900 м², 300 м² и 25 машино-местами. Для эталона спринта 4 у Б используется отдельная тестовая фикстура 1200 м², 240 м² и 24 места. [Импорт ТЭП](docs/12_tep_json_import.md) · [Демонстрация спринта 4](docs/38_sprint_4_demo_guide.md)
 
-| Концепция | Реализуемое жильё, м² | Коммерция, м² | Машино-места |
-|---|---:|---:|---:|
-| А | 1000 | 200 | 20 |
-| Б | 900 | 300 | 25 |
-
-Один проект: «Демонстрационный жилой комплекс». Строительные площади, жители,
-здания, этажность, соцплощади и места ДОУ/СОУ неизвестны и отображаются как
-«Нет данных», без замены нулём или реализуемой площадью. Реальные нули
-показываются отдельно.
-
-## Запуск приложения
+### Backend и frontend
 
 Backend, отдельный терминал из корня:
 
 ```powershell
-$env:ASPNETCORE_ENVIRONMENT = 'Development'
-$env:DOTNET_ENVIRONMENT = 'Development'
-dotnet run --project backend/UrbanSketch.Financial.Api --no-launch-profile --urls http://localhost:5079
+dotnet run --project backend/UrbanSketch.Financial.Api --launch-profile http
 ```
 
 Frontend, второй терминал:
 
 ```powershell
-Push-Location frontend
+Set-Location frontend
 npm.cmd run dev -- --port 5173 --strictPort
-Pop-Location
 ```
 
-- Приложение: `http://localhost:5173`.
-- API: `http://localhost:5079/api`; список проектов — `/api/projects`.
-- Диагностика: `/api/health`, поля status/component/sprint. `sprint: 2` —
-  временная метка этапа, не версия API. Health не проверяет БД.
-- Модели: `/api/financial-models`, `/api/financial-models/{id}`;
-  список концепции — `/api/concepts/{id}/financial-models`.
+Приложение доступно на `http://127.0.0.1:5173`, API — на `http://localhost:5079/api`. Для проверки используйте `GET /api/health` и `GET /api/projects`. Health сообщает доступность процесса и информационный номер этапа `sprint: 4`. Проверку чтения PostgreSQL выполняет запрос проектов. Vite проксирует `/api` на backend. При другом порте backend задайте `API_PROXY_TARGET` в терминале Vite. Если работающий процесс удерживает файлы сборки, используйте свободную конфигурацию Debug или Release. Для отдельной сборки можно задать `-p:BaseOutputPath=bin/DocumentationCheck/` в команде `dotnet build`.
 
-Vite проксирует `/api` на `http://localhost:5079`. Если порт занят, не завершайте
-неизвестный процесс. При аудите старый backend на 5079 возвращал 404 для
-`/api/projects`; его владельцу нужно вручную запустить актуальную сборку.
-Проверенная отдельная пара портов:
+## Автоматические проверки
 
 ```powershell
-# backend: отдельный терминал, Development как выше
-dotnet run --project backend/UrbanSketch.Financial.Api --no-launch-profile --urls http://127.0.0.1:5190
-
-# frontend: другой терминал, из frontend
-$env:API_PROXY_TARGET = 'http://127.0.0.1:5190'
-npm.cmd run dev -- --port 5174 --strictPort
-```
-
-Адрес — `http://127.0.0.1:5174`. API_PROXY_TARGET относится к процессу Vite.
-VITE_API_BASE_URL по умолчанию `/api`; менять его для proxy не нужно.
-Обычный запуск и отдельная проверочная пара оцениваются раздельно.
-
-## Сборка и тесты
-
-```powershell
-# из корня
-dotnet build backend/UrbanSketch.Financial.Api --configuration Release
 dotnet build tests/UrbanSketch.Financial.ApiTests --configuration Release
-dotnet build tests/UrbanSketch.Financial.SeedTests --configuration Release
+dotnet run --project tests/UrbanSketch.Financial.CalculationTests --configuration Release --no-launch-profile
+dotnet run --project tests/UrbanSketch.Financial.CashFlowTests --configuration Release --no-launch-profile
+dotnet run --project tests/UrbanSketch.Financial.SeedTests --configuration Release --no-launch-profile
 dotnet run --project tests/UrbanSketch.Financial.ApiTests --configuration Release --no-build --no-launch-profile
-dotnet run --project tests/UrbanSketch.Financial.SeedTests --configuration Release --no-build --no-launch-profile
-
+foreach ($urbanMode in '--cashflow-sqlite', '--comparison-unit', '--comparison-sqlite') {
+    dotnet run --project tests/UrbanSketch.Financial.ApiTests --configuration Release --no-build --no-launch-profile -- $urbanMode
+    if ($LASTEXITCODE -ne 0) { throw "Набор завершился с ошибкой: $urbanMode" }
+}
 Push-Location frontend
 npm.cmd test
 npm.cmd run typecheck
@@ -233,61 +157,30 @@ npm.cmd run build
 Pop-Location
 ```
 
-API-проверки — консольный HTTP runner, не `dotnet test`. Нужна подготовленная
-локальная БД с двумя концепциями; CRUD выполняется в откатываемых транзакциях,
-снимки данных/истории сравниваются. 30 тестов импортёра по умолчанию не пишут
-в БД. При блокировке исполняемого файла используйте отдельную конфигурацию
-или выходной каталог, не завершайте работающие процессы автоматически.
+Интеграционным наборам нужна отдельная PostgreSQL 17 с четырьмя миграциями, БД `urbansketch_migration_test` и loopback-портом, отличным от 5432. Настройте `URBANSKETCH_CALCULATION_TEST_CONNECTION` на эту БД в тестовом терминале. [Подготовка изолированного подключения](docs/38_sprint_4_demo_guide.md#изолированная-среда)
 
-Для браузерных тестов сначала запустите актуальную отдельную пару серверов.
-Демонстрационные концепции не должны содержать чужих моделей: сценарий ожидает
-пустой список. Затем из `frontend`:
+```powershell
+foreach ($urbanMode in '--calculation-postgres', '--cashflow-postgres', '--comparison-postgres') {
+    dotnet run --project tests/UrbanSketch.Financial.ApiTests --configuration Release --no-build --no-launch-profile -- $urbanMode
+    if ($LASTEXITCODE -ne 0) { throw "Набор завершился с ошибкой: $urbanMode" }
+}
+```
+
+Браузерные сценарии запускаются из `frontend` против отдельного Vite с изолированной БД и пустым списком финансовых моделей. Общий прогон использует штатные ТЭП А и Б. Специальные режимы контрольного сравнения и приёмки используют эталонную фикстуру Б. Пример для отдельного Vite на 5174:
 
 ```powershell
 $env:FRONTEND_URL = 'http://127.0.0.1:5174'
 npm.cmd run test:browser
 ```
 
-Нужен Chrome по пути `C:/Program Files/Google/Chrome/Application/chrome.exe`
-либо `BROWSER_BINARY` с другим путём. Реальный сценарий создаёт временную
-модель и удаляет только собственные ID. Запускать только на подготовленной
-локальной БД, не на dev/staging/production и не на неизвестных записях.
+Путь Chrome по умолчанию — `C:/Program Files/Google/Chrome/Application/chrome.exe`. Для другой установки задайте `BROWSER_BINARY`. Режим `npm.cmd run test:browser -- --comparison-only` проверяет сравнение с подменой HTTP на обычной фикстуре. Режим `--comparison-real-only` использует эталонную фикстуру и реальный API. Для полного сценария на той же эталонной фикстуре задайте `URBANSKETCH_ISOLATED_BROWSER_FIXTURE=sprint4-acceptance` и используйте `--sprint4-acceptance-only`. Отдельный режим `--unavailable` запускается с Vite, проксирующим запросы на свободный порт без API. [Результаты проверок](docs/37_sprint_4_acceptance.md#регрессия)
 
-Аудит 12 ноября: **70 Node + 28 browser + 1 недоступный backend + 69 HTTP +
-30 импорт = 198 успешных проверок**. Дополнительный сценарий ширин и
-расширенный сквозной путь выполнялись в локальном игнорируемом harness:
-обычный `test:browser` содержит 27 сценариев. Проверка реально отключённого
-backend выполнялась отдельно. Исторические 198 не повторяются каждой сборкой.
+## Ограничения и документация
 
-## Ограничения и следующие спринты
+Потоки поддерживают до 100 лет, сравнение — до 20 моделей одного проекта. Выбор сравнения хранится до перезагрузки вкладки. Для обновления устаревших показателей пользователь запускает расчёт явно. Прототип рассчитан на локальное использование. Авторизация и интеграция с платформой остаются вне этого этапа, CSV относится к спринту 5.
 
-- Затраты, выручка, прибыль, ROI и маржа не вычисляются; поля результатов
-  nullable, экран результатов — явно обозначенный статический пример.
-- Ввод строительных площадей/коэффициента отсутствует. Неизвестные площади
-  нельзя автоматически заменять реализуемыми для будущих расчётов.
-- Сравнение — макет; реальные потоки, график и суммы долей 100% не вычисляются.
-- Экстремально большие ТЭП при отображении через Number могут потерять точность.
-  Денежный CRUD numeric(20,2) использует точное десятичное представление.
-- Авторизация, история версий/ETag и рабочая интеграция с платформой отсутствуют.
-  Это локальный учебный прототип; доступ в интернет здесь не настраивается.
-- При неоднозначном исходе POST сначала обновите список: автоматического
-  повторного создания после сетевого сбоя нет.
-
-По утверждённому плану: спринт 3 (16–27 ноября) — расчёты и пересчёт;
-спринт 4 (30 ноября–11 декабря) — потоки, график, сравнение;
-спринт 5 (14–25 декабря) — CSV, итоговые проверки и демонстрация.
-Эталон формул: [docs/04_financial_rules.md](docs/04_financial_rules.md).
-
-## Документы и Git
-
-Точки входа — README, [приёмка](docs/17_sprint_2_acceptance.md) и
-[открытые замечания](docs/18_sprint_2_open_issues.md). Docs/09–16 — исторические
-отчёты последовательных этапов, ограничения в них относятся к соответствующим датам.
-
-Оригинальное ТЗ и утверждённый график хранятся локально в `docs/references/`,
-исключённом из Git: публикация этих файлов не разрешена. В публичной копии
-ссылки приёмки на них недоступны; внутренний доступ запрашивается у владельца.
-Исходники документов не удаляются. Не публикуйте `.env`, User Secrets, журналы
-и генерируемые каталоги. `frontend/tsconfig.tsbuildinfo` исключён из индекса
-при подготовке коммитов второго спринта и остаётся локальным игнорируемым кэшем.
-Служебные планы `docs/superpowers/` также остаются локальными и не входят в поставку.
+- [Пользовательские сценарии](docs/02_user_scenarios.md), [формулы](docs/04_financial_rules.md) и [архитектура](docs/05_architecture.md).
+- [Приёмка спринта 3](docs/27_sprint_3_acceptance.md), [схема БД](database/schema.md) и [ER-диаграмма](database/erd.mmd).
+- [Расчёт потоков](docs/30_cashflow_calculation.md), [REST API потоков](docs/31_cashflow_api.md), [редактор](docs/33_cashflow_frontend.md) и [график](docs/34_cashflow_chart.md).
+- [REST API сравнения](docs/35_concept_comparison_api.md) и [экран сравнения](docs/36_concept_comparison_frontend.md).
+- [Техническая приёмка](docs/37_sprint_4_acceptance.md) и [руководство демонстрации](docs/38_sprint_4_demo_guide.md).

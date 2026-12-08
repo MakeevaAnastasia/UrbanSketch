@@ -1,51 +1,65 @@
+%% Фактическая структура после 20261204111338_AddCashFlowMetadata.
+%% Источник структуры — миграции EF Core. Ограничения и точность описаны в schema.md.
 erDiagram
-    PROJECT ||--o{ CONCEPT_VARIANT : contains
-    CONCEPT_VARIANT ||--o{ FINANCIAL_MODEL : has
-    FINANCIAL_MODEL ||--|| FINANCIAL_INPUT : uses
-    FINANCIAL_MODEL ||--o{ ANNUAL_ALLOCATION : plans
-    FINANCIAL_MODEL ||--o| FINANCIAL_RESULT : produces
-    FINANCIAL_MODEL ||--o{ ANNUAL_CASH_FLOW : produces
+    projects ||--o{ concept_variants : contains
+    concept_variants ||--o{ financial_models : has
+    financial_models ||--o{ cash_flows : allocates
 
-    PROJECT {
-      uuid id PK
-      text name
+    projects {
+        uuid id PK
+        text name
+        timestamptz created_at
     }
-    CONCEPT_VARIANT {
-      uuid id PK
-      uuid project_id FK
-      text name
-      numeric residential_sale_area_m2
-      numeric commercial_sale_area_m2
-      integer parking_spaces
+    concept_variants {
+        uuid id PK
+        uuid project_id FK
+        text name
+        numeric residential_sale_area_m2 "numeric(18,2)"
+        numeric commercial_sale_area_m2 "numeric(18,2)"
+        numeric residential_construction_area_m2 "numeric(18,2), nullable"
+        numeric commercial_construction_area_m2 "numeric(18,2), nullable"
+        integer parking_spaces
+        integer population "nullable"
+        integer buildings_count "nullable"
+        integer max_storeys "nullable"
+        numeric social_area_m2 "numeric(18,2), nullable"
+        integer kindergarten_places "nullable"
+        integer school_places "nullable"
     }
-    FINANCIAL_MODEL {
-      uuid id PK
-      uuid variant_id FK
-      text name
-      integer duration_years
+    financial_models {
+        uuid id PK
+        uuid variant_id FK
+        integer duration_years
+        numeric construction_residential_area_override "numeric(18,2), nullable"
+        numeric construction_commercial_area_override "numeric(18,2), nullable"
+        numeric residential_construction_cost_per_m2 "numeric(20,2)"
+        numeric commercial_construction_cost_per_m2 "numeric(20,2)"
+        numeric parking_construction_cost_each "numeric(20,2)"
+        numeric residential_sale_price_per_m2 "numeric(20,2)"
+        numeric commercial_sale_price_per_m2 "numeric(20,2)"
+        numeric parking_sale_price_each "numeric(20,2)"
+        numeric land_cost "numeric(20,2)"
+        numeric additional_costs "numeric(20,2)"
+        numeric total_costs "numeric(20,2), nullable"
+        numeric total_revenue "numeric(20,2), nullable"
+        numeric profit "numeric(20,2), nullable"
+        numeric roi_percent "numeric(12,4), nullable"
+        numeric sales_margin_percent "numeric(12,4), nullable"
+        varchar calculation_input_hash "varchar(64), nullable"
+        text calculation_snapshot "JSON, nullable"
+        uuid cash_flow_allocation_revision "nullable"
+        integer cash_flow_configured_duration "nullable"
+        boolean cash_flow_requires_reconfiguration "default false"
+        varchar cash_flow_calculation_hash "varchar(64), nullable"
     }
-    FINANCIAL_INPUT {
-      uuid model_id PK,FK
-      numeric land_cost
-      numeric additional_costs
-      numeric residential_construction_area_m2
-      numeric commercial_construction_area_m2
-    }
-    ANNUAL_ALLOCATION {
-      uuid model_id FK
-      integer year_number
-      numeric expense_percent
-      numeric revenue_percent
-    }
-    FINANCIAL_RESULT {
-      uuid model_id PK,FK
-      numeric total_costs
-      numeric total_revenue
-      numeric profit
-    }
-    ANNUAL_CASH_FLOW {
-      uuid model_id FK
-      integer year_number
-      numeric net_flow
-      numeric cumulative_flow
+    cash_flows {
+        uuid id PK
+        uuid financial_model_id FK
+        integer period_number
+        numeric expense_percent "numeric(7,4)"
+        numeric revenue_percent "numeric(7,4)"
+        numeric costs "numeric(20,2), nullable"
+        numeric revenue "numeric(20,2), nullable"
+        numeric net_flow "numeric(20,2), nullable"
+        numeric cumulative_flow "numeric(20,2), nullable"
     }

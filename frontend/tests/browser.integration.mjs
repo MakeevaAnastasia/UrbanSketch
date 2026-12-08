@@ -6,6 +6,9 @@ import { resolve } from 'node:path';
 import { once } from 'node:events';
 import { runResultsChecks } from './results.browser.mjs';
 import { runFinancialBrowserChecks } from './financial.browser.mjs';
+import { runCashFlowChecks } from './cashFlows.browser.mjs';
+import { runComparisonMockChecks, runComparisonRealChecks } from './comparison.browser.mjs';
+import { runSprint4Acceptance } from './sprint4Acceptance.browser.mjs';
 
 const url = process.env.FRONTEND_URL || 'http://127.0.0.1:5173';
 assert(['127.0.0.1', 'localhost'].includes(new URL(url).hostname), 'Only a local frontend is allowed');
@@ -110,7 +113,9 @@ try {
     await cdp('Page.navigate', { url: url + '/?browser-check=' + mode });
     await waitFor(`document.querySelector('#project-select') && window.__apiTest?.mode === ${JSON.stringify(mode)}`);
   }
-  if (!process.argv.includes('--results-only')) {
+  const acceptanceOnly = process.argv.includes('--sprint4-acceptance-only');
+  const comparisonOnly = acceptanceOnly || process.argv.includes('--comparison-only') || process.argv.includes('--comparison-real-only');
+  if (!comparisonOnly && !process.argv.includes('--results-only') && !process.argv.includes('--cashflow-only')) {
   await test('real API: automatic project selection, A and all eleven metrics', async () => {
     await load('real');
     await waitFor(metric('residentialArea', '1000м²'));
@@ -192,7 +197,16 @@ try {
   await runFinancialBrowserChecks({ cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url,
     dialogs, answerDialogs: value => { acceptDialogs = value; }, ownedModels, cache });
   }
-  await runResultsChecks({ cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url, ownedModels, cache });
+  if (!comparisonOnly && !process.argv.includes('--cashflow-only'))
+    await runResultsChecks({ cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url, ownedModels, cache });
+  if (!comparisonOnly && !process.argv.includes('--results-only'))
+    await runCashFlowChecks({ cdp, evaluate, waitFor, test, select, clickText, load, variants, url, ownedModels, cache,
+      answerDialogs: value => { acceptDialogs = value; }, dialogs });
+  const comparisonHarness = { cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url, ownedModels, cache };
+  if (acceptanceOnly) await runSprint4Acceptance(comparisonHarness);
+  else if (process.argv.includes('--comparison-real-only')) await runComparisonRealChecks(comparisonHarness);
+  else if (!process.argv.includes('--results-only') && !process.argv.includes('--cashflow-only'))
+    await runComparisonMockChecks(comparisonHarness);
   assert.deepEqual(uncaught, [], 'No uncaught rendering errors');
   console.log(`Browser checks: ${passed}; failures: 0`);
   await cdp('Browser.close');

@@ -34,6 +34,8 @@ internal sealed class ApiTestHost(WebApplication app, HttpClient client) : IAsyn
             };
         });
         builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.FinancialCalculationService>();
+        builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.CashFlowCalculationService>();
+        builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.FinancialComparisonService>();
         var app = builder.Build();
         app.Urls.Add("http://127.0.0.1:0");
         app.UseApiErrorHandling();
@@ -41,6 +43,8 @@ internal sealed class ApiTestHost(WebApplication app, HttpClient client) : IAsyn
         app.MapConceptVariantsEndpoints();
         app.MapFinancialModelsEndpoints();
         app.MapFinancialCalculationsEndpoints();
+        app.MapCashFlowEndpoints();
+        app.MapFinancialComparisonEndpoints();
         await app.StartAsync();
         var address = app.Services.GetRequiredService<IServer>().Features.Get<IServerAddressesFeature>()!.Addresses.Single();
         return new ApiTestHost(app, new HttpClient { BaseAddress = new Uri(address) });
