@@ -13,6 +13,6 @@ export function formatResultMoney(value: string | null): string {
   const [whole, fraction] = rounded(value,2).split(',');
   return whole.replace(/\B(?=(\d{3})+(?!\d))/g,' ') + (fraction === '00' ? '' : ','+fraction) + ' ₽';
 }
-export function formatResultPercent(value: string | null): string {
-  return value === null ? 'Не рассчитывается' : rounded(value,2)+'%';
+export function formatResultPercent(value: string | null, places: 2 | 4 = 2): string {
+  return value === null ? 'Не рассчитывается' : rounded(value,places)+'%';
 }

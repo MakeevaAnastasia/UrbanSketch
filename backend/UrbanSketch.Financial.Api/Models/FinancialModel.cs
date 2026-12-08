@@ -63,6 +63,14 @@ public class FinancialModel
 
     public string? CalculationSnapshot { get; set; }
 
+    public Guid? CashFlowAllocationRevision { get; set; }
+
+    public int? CashFlowConfiguredDuration { get; set; }
+
+    public bool CashFlowRequiresReconfiguration { get; set; }
+
+    public string? CashFlowCalculationHash { get; set; }
+
     public ConceptVariant ConceptVariant { get; set; } = null!;
 
     public ICollection<CashFlow> CashFlows { get; set; } = new List<CashFlow>();

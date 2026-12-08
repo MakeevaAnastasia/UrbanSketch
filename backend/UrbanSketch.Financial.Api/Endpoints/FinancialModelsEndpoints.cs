@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using UrbanSketch.Financial.Api.Calculations;
 using UrbanSketch.Financial.Api.Data;
 using UrbanSketch.Financial.Api.Dtos;
 using UrbanSketch.Financial.Api.Models;
@@ -58,27 +59,47 @@ public static class FinancialModelsEndpoints
         return TypedResults.Ok(models.Select(FinancialModelResponseMapping.FromEntity).ToList());
     }
 
-    private static async Task<Results<Ok<FinancialModelResponse>, NotFound, ValidationProblem>> UpdateAsync(
+    private static async Task<IResult> UpdateAsync(
         Guid id, HttpRequest request, FinancialDbContext db, CancellationToken cancellationToken)
     {
-        var model = await db.FinancialModels.Include(m => m.ConceptVariant).SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
-        if (model == null) return TypedResults.NotFound();
         var (input, errors) = await FinancialModelValidation.ReadAsync<UpdateFinancialModelRequest>(request, cancellationToken);
-        if (errors.Count != 0) return TypedResults.ValidationProblem(errors);
-        FinancialModelValidation.Apply(input!, model);
-        try { await db.SaveChangesAsync(cancellationToken); }
+        if (errors.Count != 0)
+            return await db.FinancialModels.AnyAsync(model => model.Id == id, cancellationToken)
+                ? TypedResults.ValidationProblem(errors) : TypedResults.NotFound();
+
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var model = await FinancialModelWriteLock.LoadAsync(db, id, cancellationToken);
+            if (model is null) return TypedResults.NotFound();
+            var previousDuration = model.ProjectDuration;
+            FinancialModelValidation.Apply(input!, model);
+            SavedCashFlow.MarkDurationChanged(model, previousDuration);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return TypedResults.Ok(FinancialModelResponseMapping.FromEntity(model));
+        }
         catch (DbUpdateConcurrencyException) { return TypedResults.NotFound(); }
-        return TypedResults.Ok(FinancialModelResponseMapping.FromEntity(model));
+        catch (Exception error) when (FinancialModelWriteLock.IsConflict(error)) { return WriteConflict(); }
     }
 
-    private static async Task<Results<NoContent, NotFound>> DeleteAsync(
+    private static async Task<IResult> DeleteAsync(
         Guid id, FinancialDbContext db, CancellationToken cancellationToken)
     {
-        var model = await db.FinancialModels.Include(m => m.ConceptVariant).SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
-        if (model == null) return TypedResults.NotFound();
-        db.FinancialModels.Remove(model);
-        try { await db.SaveChangesAsync(cancellationToken); }
+        await using var transaction = db.Database.IsNpgsql() ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
+        try
+        {
+            var model = await FinancialModelWriteLock.LoadAsync(db, id, cancellationToken);
+            if (model is null) return TypedResults.NotFound();
+            db.FinancialModels.Remove(model);
+            await db.SaveChangesAsync(cancellationToken);
+            if (transaction is not null) await transaction.CommitAsync(cancellationToken);
+            return TypedResults.NoContent();
+        }
         catch (DbUpdateConcurrencyException) { return TypedResults.NotFound(); }
-        return TypedResults.NoContent();
+        catch (Exception error) when (FinancialModelWriteLock.IsConflict(error)) { return WriteConflict(); }
     }
+
+    private static IResult WriteConflict() => Results.Problem(statusCode: 409, title: "Конкурентное изменение данных.",
+        extensions: new Dictionary<string, object?> { ["code"] = "concurrency_conflict" });
 }
