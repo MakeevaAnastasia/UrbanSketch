@@ -48,6 +48,10 @@ public class FinancialDbContext(DbContextOptions<FinancialDbContext> options) : 
         financialModel.Property(x => x.ConstructionCommercialAreaOverride).HasColumnName("construction_commercial_area_override").HasPrecision(18, 2);
         financialModel.Property(x => x.CalculationInputHash).HasColumnName("calculation_input_hash").HasMaxLength(64);
         financialModel.Property(x => x.CalculationSnapshot).HasColumnName("calculation_snapshot").HasColumnType("text");
+        financialModel.Property(x => x.CashFlowAllocationRevision).HasColumnName("cash_flow_allocation_revision");
+        financialModel.Property(x => x.CashFlowConfiguredDuration).HasColumnName("cash_flow_configured_duration");
+        financialModel.Property(x => x.CashFlowRequiresReconfiguration).HasColumnName("cash_flow_requires_reconfiguration").HasDefaultValue(false);
+        financialModel.Property(x => x.CashFlowCalculationHash).HasColumnName("cash_flow_calculation_hash").HasMaxLength(64);
         financialModel.HasKey(x => x.Id);
         financialModel.Property(x => x.Id).HasColumnName("id");
         financialModel.Property(x => x.ConceptVariantId).HasColumnName("variant_id");

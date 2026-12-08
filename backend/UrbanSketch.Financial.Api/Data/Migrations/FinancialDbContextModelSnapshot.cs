@@ -176,6 +176,25 @@ namespace UrbanSketch.Financial.Api.Data.Migrations
                         .HasColumnType("text")
                         .HasColumnName("calculation_snapshot");
 
+                    b.Property<Guid?>("CashFlowAllocationRevision")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cash_flow_allocation_revision");
+
+                    b.Property<string>("CashFlowCalculationHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("cash_flow_calculation_hash");
+
+                    b.Property<int?>("CashFlowConfiguredDuration")
+                        .HasColumnType("integer")
+                        .HasColumnName("cash_flow_configured_duration");
+
+                    b.Property<bool>("CashFlowRequiresReconfiguration")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false)
+                        .HasColumnName("cash_flow_requires_reconfiguration");
+
                     b.Property<decimal>("CommercialConstructionCost")
                         .HasPrecision(20, 2)
                         .HasColumnType("numeric(20,2)")

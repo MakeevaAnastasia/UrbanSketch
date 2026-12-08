@@ -25,6 +25,8 @@ builder.Services.AddDbContext<FinancialDbContext>(options =>
 });
 builder.Services.AddScoped<TepSeedImporter>();
 builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.FinancialCalculationService>();
+builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.CashFlowCalculationService>();
+builder.Services.AddSingleton<UrbanSketch.Financial.Api.Calculations.FinancialComparisonService>();
 
 var app = builder.Build();
 
@@ -58,6 +60,8 @@ app.MapProjectsEndpoints();
 app.MapConceptVariantsEndpoints();
 app.MapFinancialModelsEndpoints();
 app.MapFinancialCalculationsEndpoints();
+app.MapCashFlowEndpoints();
+app.MapFinancialComparisonEndpoints();
 
 // Проверка доступности приложения; sprint — временная метка этапа, не версия API.
 // Обращение к PostgreSQL не выполняется.
@@ -65,7 +69,7 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "ok",
     component = "UrbanSketch Financial API",
-    sprint = 2
+    sprint = 4
 }));
 
 app.Run();

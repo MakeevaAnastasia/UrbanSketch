@@ -1,10 +1,8 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
-using Npgsql;
 using UrbanSketch.Financial.Api.Calculations;
 using UrbanSketch.Financial.Api.Data;
-using UrbanSketch.Financial.Api.Models;
 
 namespace UrbanSketch.Financial.Api.Endpoints;
 
@@ -33,19 +31,7 @@ public static class FinancialCalculationsEndpoints
         try
         {
             transaction=await db.Database.BeginTransactionAsync(ct);
-            FinancialModel? model;
-            if(db.Database.IsNpgsql())
-            {
-                var conceptId=await db.FinancialModels.AsNoTracking().Where(m=>m.Id==id).Select(m=>(Guid?)m.ConceptVariantId).SingleOrDefaultAsync(ct);
-                if(conceptId==null) return Results.NotFound();
-                // Consistent lock order: concept before model. NOWAIT makes conflicts explicit.
-                var concept=await db.ConceptVariants.FromSqlInterpolated($"SELECT * FROM concept_variants WHERE id={conceptId.Value} FOR UPDATE NOWAIT").SingleOrDefaultAsync(ct);
-                model=await db.FinancialModels.FromSqlInterpolated($"SELECT * FROM financial_models WHERE id={id} FOR UPDATE NOWAIT").SingleOrDefaultAsync(ct);
-                if(model==null || concept==null) return Results.NotFound();
-                if(model.ConceptVariantId!=concept.Id) return Results.Conflict(new { message="Исходные данные изменились. Повторите расчёт." });
-                model.ConceptVariant=concept;
-            }
-            else model=await db.FinancialModels.Include(x=>x.ConceptVariant).SingleOrDefaultAsync(x=>x.Id==id,ct);
+            var model=await FinancialModelWriteLock.LoadAsync(db,id,ct);
             if(model==null) return Results.NotFound();
             var result=calculator.Calculate(model,model.ConceptVariant);
             if(result.Status==CalculationStatus.Incomplete) return Json(new("incomplete",false,result));
@@ -58,17 +44,8 @@ public static class FinancialCalculationsEndpoints
             await transaction.CommitAsync(ct);
             return Json(new("current",true,result));
         }
-        catch(Exception ex) when(IsConcurrencyConflict(ex))
+        catch(Exception ex) when(FinancialModelWriteLock.IsConflict(ex))
         { return Results.Problem(statusCode:409,title:"Конкурентное изменение данных. Повторите расчёт."); }
         finally { if(transaction!=null) await transaction.DisposeAsync(); }
     }
-    // Npgsql's execution strategy can wrap lock conflicts in InvalidOperationException.
-    private static bool IsConcurrencyConflict(Exception error)
-    {
-        for(Exception? issue=error; issue!=null; issue=issue.InnerException)
-            if(issue is PostgresException { SqlState: PostgresErrorCodes.LockNotAvailable or PostgresErrorCodes.SerializationFailure or PostgresErrorCodes.DeadlockDetected })
-                return true;
-        return false;
-    }
-
 }

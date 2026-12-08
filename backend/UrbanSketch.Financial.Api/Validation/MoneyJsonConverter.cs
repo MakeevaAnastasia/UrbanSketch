@@ -5,11 +5,11 @@ using System.Text.Json.Serialization;
 namespace UrbanSketch.Financial.Api.Validation;
 
 // Validate the original JSON token so decimal conversion cannot round/underflow first.
-internal sealed class MoneyJsonConverter : JsonConverter<decimal>
+internal abstract class ExactNumericJsonConverter(int precision, int maxScale, string error) : JsonConverter<decimal>
 {
     public override decimal Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
-        if (reader.TokenType != JsonTokenType.Number) throw InvalidMoney();
+        if (reader.TokenType != JsonTokenType.Number) throw InvalidValue();
         using var token = JsonDocument.ParseValue(ref reader);
         var raw = token.RootElement.GetRawText();
         var negative = raw.StartsWith('-');
@@ -23,10 +23,10 @@ internal sealed class MoneyJsonConverter : JsonConverter<decimal>
         long exponent = 0;
         if (exponentIndex >= 0 && !long.TryParse(raw[(exponentIndex + 1)..],
                 NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out exponent))
-            throw InvalidMoney();
-        // Outside these magnitude bounds a nonzero token cannot possibly fit numeric(20,2).
+            throw InvalidValue();
+        // Bound the exponent before subtracting it or allocating a normalized token.
         if (exponent > significand.Length + 20L || exponent < -significand.Length - 20L)
-            throw InvalidMoney();
+            throw InvalidValue();
         var scale = (dot < 0 ? 0L : significand.Length - dot - 1L) - exponent;
         if (scale > 0)
         {
@@ -34,7 +34,7 @@ internal sealed class MoneyJsonConverter : JsonConverter<decimal>
             var trim = (int)Math.Min(scale, trailingZeroes);
             if (trim > 0) { digits = digits[..^trim]; scale -= trim; }
         }
-        if (scale > 2 || digits.Length - scale > 18) throw InvalidMoney();
+        if (scale > maxScale || digits.Length - scale > precision - maxScale) throw InvalidValue();
         if (scale <= 0) digits += new string('0', (int)-scale);
         else
         {
@@ -44,8 +44,11 @@ internal sealed class MoneyJsonConverter : JsonConverter<decimal>
         return decimal.Parse((negative ? "-" : "") + digits, CultureInfo.InvariantCulture);
     }
 
-    private static JsonException InvalidMoney() => new("Денежное поле должно быть точным числом numeric(20,2).");
+    private JsonException InvalidValue() => new(error);
 
     public override void Write(Utf8JsonWriter writer, decimal value, JsonSerializerOptions options) =>
         writer.WriteNumberValue(value);
 }
+
+internal sealed class MoneyJsonConverter() : ExactNumericJsonConverter(20, 2,
+    "Денежное поле должно быть точным числом numeric(20,2).");
