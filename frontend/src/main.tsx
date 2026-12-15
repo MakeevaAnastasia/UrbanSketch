@@ -33,7 +33,7 @@ function App(){
  return <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
   <aside className="bg-slate-950 text-white lg:min-h-screen lg:w-64 p-6">
    <div className="text-xl font-bold tracking-tight">UrbanSketch<span className="text-sky-400">.pro</span></div>
-   <div className="text-sm text-slate-400 mt-1 mb-8">Финансовый модуль · спринт 4</div>
+   <div className="text-sm text-slate-400 mt-1 mb-8">Финансовый модуль · спринт 5</div>
    <nav aria-label="Разделы финансовой модели" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
      {screens.map((s,i)=><button key={s.id} aria-current={active===s.id?'page':undefined} onClick={()=>navigate(s.id)} className={`px-3 py-3 text-left rounded-lg text-sm ${active===s.id?'bg-sky-600':'bg-slate-800 hover:bg-slate-700'}`}>{i+1}. {s.title}</button>)}
    </nav>

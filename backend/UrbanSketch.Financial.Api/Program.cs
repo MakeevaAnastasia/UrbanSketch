@@ -69,7 +69,7 @@ app.MapGet("/api/health", () => Results.Ok(new
 {
     status = "ok",
     component = "UrbanSketch Financial API",
-    sprint = 4
+    sprint = 5
 }));
 
 app.Run();
