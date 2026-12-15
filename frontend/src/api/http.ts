@@ -13,11 +13,11 @@ export const isGuid = (value: unknown): value is string => typeof value === 'str
 export const isAbortError = (error: unknown): boolean => error instanceof Error && error.name === 'AbortError';
 export const invalidResponse = () => new ApiError('invalid-response', 'Сервер вернул некорректные данные. Попробуйте загрузить их ещё раз.');
 const baseUrl = (import.meta.env?.VITE_API_BASE_URL?.trim() || '/api').replace(/\/+$/, '');
-interface Options { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: string; cache?: RequestCache; status?: number; acceptedStatuses?: number[]; decode?: (raw: string) => unknown }
+interface Options { method?: 'GET' | 'POST' | 'PUT' | 'DELETE'; body?: string; cache?: RequestCache; status?: number; acceptedStatuses?: number[]; decode?: (raw: string) => unknown; accept?: string }
 async function response(path: string, signal?: AbortSignal, options: Options = {}): Promise<Response> {
   let result: Response;
   try { result = await fetch(`${baseUrl}${path}`, { method: options.method ?? 'GET', signal, cache: options.cache,
-    headers: { Accept: 'application/json', ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: options.body }); }
+    headers: { Accept: options.accept ?? 'application/json', ...(options.body === undefined ? {} : { 'Content-Type': 'application/json' }) }, body: options.body }); }
   catch (error: unknown) {
     if (isAbortError(error) || signal?.aborted) throw error;
     throw new ApiError('network', 'Не удалось связаться с сервером. Проверьте подключение и повторите попытку.');
@@ -52,4 +52,14 @@ export async function requestJson<T>(path: string, check: (value: unknown) => va
 }
 export async function requestDelete(path: string, signal?: AbortSignal): Promise<void> {
   await response(path, signal, { method: 'DELETE', status: 204 });
+}
+export async function requestFile(path: string, mediaType: string, signal?: AbortSignal) {
+  const result = await response(path, signal, { accept: mediaType, cache: 'no-store' });
+  if (result.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== mediaType) throw invalidResponse();
+  try {
+    return { blob: await result.blob(), disposition: result.headers.get('content-disposition') };
+  } catch (error: unknown) {
+    if (isAbortError(error) || signal?.aborted) throw error;
+    throw invalidResponse();
+  }
 }
