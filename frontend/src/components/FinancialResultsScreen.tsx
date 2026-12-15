@@ -1,12 +1,13 @@
 import { useCalculation } from '../hooks/useCalculation.ts';
+import { useFinancialExport } from '../hooks/useFinancialExport.ts';
 import type { CashFlowEditor } from '../hooks/useCashFlows.ts';
 import { formatResultMoney as money, formatResultPercent as percent } from '../financial/formatResult.ts';
 import { CashFlowSection } from './CashFlowSection.tsx';
 
-interface Props { modelId: string | null; projectName: string | null; conceptName: string | null; dirty: boolean; onEdit:()=>void; cashFlows: CashFlowEditor }
+interface Props { modelId: string | null; projectName: string | null; conceptName: string | null; dirty: boolean; onEdit:()=>void; cashFlows: CashFlowEditor; onReloadModels: () => void }
 const button='rounded-lg bg-sky-700 px-4 py-2 text-sm text-white hover:bg-sky-800 disabled:opacity-50 disabled:cursor-not-allowed';
 const labels: Record<string,string>={constructionResidentialArea:'Строительная жилая площадь',constructionCommercialArea:'Строительная коммерческая площадь',residentialArea:'Реализуемая жилая площадь',commercialArea:'Реализуемая коммерческая площадь',parkingSpaces:'Количество машино-мест'};
-export function FinancialResultsScreen({modelId,projectName,conceptName,dirty,onEdit,cashFlows}: Props) {
+export function FinancialResultsScreen({modelId,projectName,conceptName,dirty,onEdit,cashFlows,onReloadModels}: Props) {
   const calculation=useCalculation(dirty?null:modelId);
   const response=calculation.data;
   const state=response?.state;
@@ -18,6 +19,22 @@ export function FinancialResultsScreen({modelId,projectName,conceptName,dirty,on
     await (recalculate ? calculation.calculate() : calculation.reload());
     await cashFlows.refresh();
   };
+  const exportReason = !modelId ? 'Выберите или сохраните финансовую модель на экране финансовых параметров.'
+    : dirty ? 'Сохраните или отмените изменения финансовых параметров.'
+    : cashFlows.dirty ? 'Сохраните или отмените изменения годовых долей.'
+    : busy || cashFlows.writing || cashFlows.operation === 'load' ? 'Дождитесь завершения текущей операции.'
+    : state === 'stale' ? 'Для выгрузки повторите основной расчёт.'
+    : state === 'not_calculated' ? 'Для выгрузки выполните основной расчёт.'
+    : !response?.isCurrent || result?.status !== 'complete' || !result.canPersistToCurrentSchema
+      ? 'Для выгрузки нужен полный актуальный основной расчёт.' : null;
+  const csv = useFinancialExport(modelId, exportReason !== null, async action => {
+    if (action === 'missing-model') onReloadModels();
+    await runPrimary(false);
+  });
+  const runPrimaryAction = (recalculate: boolean) => {
+    csv.clearError();
+    void runPrimary(recalculate);
+  };
   const titles={not_calculated:'Расчёт ещё не выполнен',current:'Расчёт актуален',stale:'Финансовые параметры изменились. Необходимо повторить расчёт',incomplete:'Недостаточно данных для полного расчёта',error:'Результат нельзя корректно вычислить или сохранить'};
   return <><section className="panel mt-8" aria-label="Результаты финансовой модели">
     <div className="flex flex-wrap items-start justify-between gap-4">
@@ -25,10 +42,19 @@ export function FinancialResultsScreen({modelId,projectName,conceptName,dirty,on
         {modelId&&<p className="mt-2 break-all text-sm text-slate-500">Финансовая модель · {modelId}</p>}</div>
       <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm" onClick={onEdit}>К финансовым параметрам</button>
     </div>
-    {!modelId?<p className="mt-6">Выберите или сохраните финансовую модель на экране финансовых параметров.</p>
-      :dirty?<p className="mt-6" role="alert">Сначала сохраните изменения финансовых параметров.</p>:<>
-        <div className="my-5 flex flex-wrap items-center gap-3"><button className={button} disabled={busy || cashFlows.writing} onClick={()=>void runPrimary(true)}>{calculation.calculating?'Расчёт выполняется…':state==='current'||state==='stale'?'Пересчитать':'Рассчитать'}</button>
-          <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-50" disabled={busy || cashFlows.writing} onClick={()=>void runPrimary(false)}>Обновить результат</button></div>
+    <div className="mt-5 flex flex-wrap items-center gap-3">
+      {modelId && !dirty && <>
+        <button className={button} disabled={busy || cashFlows.writing} onClick={() => runPrimaryAction(true)}>{calculation.calculating?'Расчёт выполняется…':state==='current'||state==='stale'?'Пересчитать':'Рассчитать'}</button>
+        <button className="rounded-lg border border-slate-300 px-4 py-2 text-sm disabled:opacity-50" disabled={busy || cashFlows.writing} onClick={() => runPrimaryAction(false)}>Обновить результат</button>
+      </>}
+      <button id="financial-csv-download" type="button" className={button}
+        disabled={csv.busy || exportReason !== null} aria-describedby={exportReason ? 'financial-csv-reason' : undefined}
+        onClick={() => void csv.download()}>{csv.busy ? 'Скачивание…' : 'Скачать CSV'}</button>
+      {csv.busy && <span className="sr-only" role="status">Запрашивается файл CSV.</span>}
+    </div>
+    {exportReason && <p id="financial-csv-reason" className="mt-2 text-sm text-slate-600">{exportReason}</p>}
+    {csv.error && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-4 text-rose-900">{csv.error}</p>}
+    {modelId && !dirty && <div className="mt-5">
         {busy&&<p role="status">{calculation.calculating?'Выполняется серверный расчёт…':'Загрузка сохранённого расчёта…'}</p>}
         {calculation.error&&<p role="alert" className="rounded-lg bg-rose-50 p-4 text-rose-900">{calculation.error}</p>}
         {state&&<p role={state==='error'?'alert':'status'} className={'my-4 rounded-lg p-4 '+(state==='current'?'bg-emerald-50 text-emerald-900':'bg-amber-50 text-amber-900')}>{titles[state]}</p>}
@@ -45,6 +71,6 @@ export function FinancialResultsScreen({modelId,projectName,conceptName,dirty,on
             {title:'Детализация выручки',rows:[['Продажа жилой недвижимости',result.revenue.residential],['Продажа коммерческой недвижимости',result.revenue.commercial],['Продажа машино-мест',result.revenue.parking],['Общая выручка',result.totalRevenue]]}
           ].map(group=><div className="min-w-0" key={group.title}><h3 className="mb-3 font-semibold">{group.title}</h3><dl className="divide-y divide-slate-100">{group.rows.map(([title,value])=><div className="flex flex-wrap justify-between gap-2 py-3 text-sm" key={title}><dt className="min-w-0 flex-1">{title}</dt><dd className="break-words font-medium">{money(value)}</dd></div>)}</dl></div>)}</div>
         </div>}
-      </>}
+      </div>}
   </section><CashFlowSection key={modelId} editor={cashFlows} primaryBusy={busy} /></>;
 }

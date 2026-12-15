@@ -68,10 +68,10 @@ try {
     const promise = pending.get(message.id);
     if (promise) { pending.delete(message.id); message.error ? promise.reject(new Error(message.error.message)) : promise.accept(message.result); }
   });
-  const cdp = (method, params = {}) => new Promise((accept, reject) => {
+  const cdp = (method, params = {}, sessionId) => new Promise((accept, reject) => {
     const id = ++serial;
     pending.set(id, { accept, reject });
-    socket.send(JSON.stringify({ id, method, params }));
+    socket.send(JSON.stringify({ id, method, params, sessionId }));
   });
   const evaluate = async expression => {
     const result = await cdp('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true, userGesture: true });
@@ -202,7 +202,8 @@ try {
   if (!comparisonOnly && !process.argv.includes('--results-only'))
     await runCashFlowChecks({ cdp, evaluate, waitFor, test, select, clickText, load, variants, url, ownedModels, cache,
       answerDialogs: value => { acceptDialogs = value; }, dialogs });
-  const comparisonHarness = { cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url, ownedModels, cache };
+  const comparisonHarness = { cdp, evaluate, waitFor, test, select, clickText, load, project, variants, url, ownedModels, cache,
+    answerDialogs: value => { acceptDialogs = value; } };
   if (acceptanceOnly) await runSprint4Acceptance(comparisonHarness);
   else if (process.argv.includes('--comparison-real-only')) await runComparisonRealChecks(comparisonHarness);
   else if (!process.argv.includes('--results-only') && !process.argv.includes('--cashflow-only'))

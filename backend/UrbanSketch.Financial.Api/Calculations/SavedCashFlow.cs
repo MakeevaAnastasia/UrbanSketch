@@ -11,12 +11,17 @@ public static class SavedCashFlow
     {
         ArgumentNullException.ThrowIfNull(model);
         ArgumentNullException.ThrowIfNull(periods);
+        return Read(model, periods, SavedCalculation.Read(model));
+    }
+
+    internal static SavedCashFlowState Read(
+        FinancialModel model, IReadOnlyCollection<CashFlow> periods, CalculationResponse financial)
+    {
 
         var allocations = periods.Count <= CashFlowCalculationService.MaxPeriods
             ? periods.Select(period => new CashFlowAllocationPeriod(period.PeriodNumber, period.CostShare, period.RevenueShare)).ToArray()
             : [];
         var (allocationState, restrictionCode) = ReadAllocationState(model, periods, allocations);
-        var financial = SavedCalculation.Read(model);
         var hasSavedResult = model.CashFlowCalculationHash is not null || periods.Any(HasCalculatedValues);
         var unavailable = new SavedCashFlowState(allocationState, financial.State,
             hasSavedResult ? "stale" : "not_calculated", null, restrictionCode);

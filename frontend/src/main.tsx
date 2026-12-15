@@ -33,7 +33,7 @@ function App(){
  return <div className="min-h-screen bg-slate-50 text-slate-900 lg:flex">
   <aside className="bg-slate-950 text-white lg:min-h-screen lg:w-64 p-6">
    <div className="text-xl font-bold tracking-tight">UrbanSketch<span className="text-sky-400">.pro</span></div>
-   <div className="text-sm text-slate-400 mt-1 mb-8">Финансовый модуль · спринт 4</div>
+   <div className="text-sm text-slate-400 mt-1 mb-8">Финансовый модуль · спринт 5</div>
    <nav aria-label="Разделы финансовой модели" className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-1">
      {screens.map((s,i)=><button key={s.id} aria-current={active===s.id?'page':undefined} onClick={()=>navigate(s.id)} className={`px-3 py-3 text-left rounded-lg text-sm ${active===s.id?'bg-sky-600':'bg-slate-800 hover:bg-slate-700'}`}>{i+1}. {s.title}</button>)}
    </nav>
@@ -42,7 +42,7 @@ function App(){
    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sky-700 font-semibold text-xs tracking-widest uppercase">Проект · {selection.selectedProject?.name ?? 'Не выбран'}</p><h1 className="text-3xl font-bold mt-2">{item.title}</h1><p className="text-slate-500 mt-2">{item.subtitle}</p></div>{active!=='compare'&&<span className="text-xs rounded-full bg-amber-100 text-amber-900 px-3 py-2">{active==='inputs'?'Данные проекта':active==='params'?'Финансовые модели':'Серверный расчёт'}</span>}</div>
    {active==='inputs'&&<SourceDataScreen selection={guardedSelection}/>}
    {active==='params'&&<FinancialParametersScreen sourceData={selection.details} financial={financial} projectName={selection.selectedProject?.name ?? null} conceptName={selection.selectedConcept?.name ?? null} onChooseConcept={()=>navigate('inputs')}/>}
-   {active==='results'&&<FinancialResultsScreen modelId={modelId} cashFlows={cashFlows} dirty={financial.dirty} projectName={selection.selectedProject?.name??null} conceptName={selection.selectedConcept?.name??null} onEdit={()=>navigate('params')}/>}
+   {active==='results'&&<FinancialResultsScreen modelId={modelId} cashFlows={cashFlows} dirty={financial.dirty} projectName={selection.selectedProject?.name??null} conceptName={selection.selectedConcept?.name??null} onEdit={()=>navigate('params')} onReloadModels={financial.reload}/>}
    <ConceptComparisonScreen key={selection.projectId} active={active==='compare'} projectId={selection.projectId}
     projects={selection.projects} onProject={guardedSelection.selectProject} onRetryProjects={selection.retryProjects}
     onParameters={id=>{ if (canLeave()) { if (id !== selection.conceptVariantId) selection.selectConcept(id); setActive('params'); } }}

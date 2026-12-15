@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { runCsvBrowserChecks } from './csvExport.browser.mjs';
+import { runModelLifecycleChecks } from './modelLifecycle.browser.mjs';
 
 export async function runSprint4Acceptance(h) {
   const { cdp, evaluate, waitFor, test, select, load, variants, url, ownedModels, cache } = h;
@@ -51,7 +53,7 @@ export async function runSprint4Acceptance(h) {
   const flow = (year, field, value) => `${query(`[data-cash-flow-year="${year}"] [data-cash-flow-value="${field}"]`)}?.textContent.trim() === ${JSON.stringify(value)}`;
   const flows = '[aria-labelledby="cash-flow-title"]';
   const modelIds = [];
-  async function create(index) {
+  async function create(index, beforeCalculate) {
     const variant = variants[index];
     await selectWhenReady('concept-select', variant.id);
     await waitFor(`${query('[data-tep="residentialArea"] p:last-child')}?.textContent.replace(/\\s/g, '') === '${variant.residentialArea}м²'`);
@@ -68,6 +70,7 @@ export async function runSprint4Acceptance(h) {
     assert(ownedModels.has(id), 'Test edits only a model created in its browser session');
     modelIds.push(id);
     await nav(3, 'Результаты расчёта');
+    await beforeCalculate?.();
     await click('Рассчитать');
     await waitFor(amount('profit', index ? '120 000 000 ₽' : '100 000 000 ₽'));
   }
@@ -146,4 +149,15 @@ export async function runSprint4Acceptance(h) {
     await waitFor(amount('profit', '132 000 000 ₽'));
     await waitFor(query('[data-cash-flow-allocation="not_configured"]'));
   });
+  async function open(index, modelId) {
+    await nav(1, 'Исходные данные');
+    await selectWhenReady('concept-select', variants[index].id);
+    await nav(2, 'Финансовые параметры');
+    await selectWhenReady('financial-model-select', modelId);
+    await nav(3, 'Результаты расчёта');
+    await waitFor(text(modelId));
+  }
+  const actions = { nav, click, open, create, fill, saved, ids: modelIds };
+  const csv = await runCsvBrowserChecks(h, actions);
+  await runModelLifecycleChecks(h, { ...actions, ...csv, selectWhenReady, amount, flow });
 }

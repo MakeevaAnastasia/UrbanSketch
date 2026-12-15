@@ -37,7 +37,13 @@ if (args is ["--comparison-unit"])
     Console.WriteLine($"Comparison service tests: {total}; failures: {failures}");
     return failures == 0 ? 0 : 1;
 }
-if (args is ["--calculation-postgres" or "--cashflow-postgres" or "--comparison-postgres"])
+if (args is ["--csv-unit"])
+{
+    await FinancialCsvTests.RunAsync(Test);
+    Console.WriteLine($"CSV serializer tests: {total}; failures: {failures}");
+    return failures == 0 ? 0 : 1;
+}
+if (args is ["--calculation-postgres" or "--cashflow-postgres" or "--comparison-postgres" or "--csv-postgres"])
 {
     var testConnection = Environment.GetEnvironmentVariable("URBANSKETCH_CALCULATION_TEST_CONNECTION")
         ?? throw new InvalidOperationException("Explicit isolated test connection required.");
@@ -46,6 +52,8 @@ if (args is ["--calculation-postgres" or "--cashflow-postgres" or "--comparison-
         throw new InvalidOperationException("Only the dedicated loopback test PostgreSQL on a separate port is allowed.");
     if (args[0] == "--comparison-postgres")
         await FinancialComparisonApiTests.RunAsync(Test, testConnection, true);
+    else if (args[0] == "--csv-postgres")
+        await FinancialCsvApiTests.RunAsync(Test, testConnection, true);
     else if (args[0] == "--cashflow-postgres")
         await CashFlowApiTests.RunAsync(Test, testConnection, true);
     else
@@ -53,13 +61,18 @@ if (args is ["--calculation-postgres" or "--cashflow-postgres" or "--comparison-
     Console.WriteLine($"PostgreSQL {args[0]} tests: {total}; failures: {failures}");
     return failures == 0 ? 0 : 1;
 }
-if (args is ["--cashflow-sqlite" or "--comparison-sqlite"])
+if (args is ["--cashflow-sqlite" or "--comparison-sqlite" or "--csv-sqlite"])
 {
     await using var database = await LocalDatabase.CreateAsync();
     if (args[0] == "--comparison-sqlite")
     {
         await FinancialComparisonApiTests.RunAsync(Test, LocalDatabase.TransactionalConnection());
         Console.WriteLine($"SQLite comparison API tests: {total}; failures: {failures}");
+    }
+    else if (args[0] == "--csv-sqlite")
+    {
+        await FinancialCsvApiTests.RunAsync(Test, LocalDatabase.TransactionalConnection(), false);
+        Console.WriteLine($"SQLite CSV API tests: {total}; failures: {failures}");
     }
     else
     {

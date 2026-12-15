@@ -14,6 +14,7 @@ public static class FinancialModelsEndpoints
     public static IEndpointRouteBuilder MapFinancialModelsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var models = endpoints.MapGroup("/api/financial-models");
+        models.MapFinancialExport();
         models.MapPost("", CreateAsync).WithName("CreateFinancialModel");
         models.MapGet("/{id:guid}", GetAsync).WithName("GetFinancialModel");
         models.MapPut("/{id:guid}", UpdateAsync).WithName("UpdateFinancialModel");
