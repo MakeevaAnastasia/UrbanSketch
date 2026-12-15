@@ -2,6 +2,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using UrbanSketch.Financial.Api.Calculations;
 using UrbanSketch.Financial.Api.Data;
 using static CashFlowApiTests;
 
@@ -12,19 +13,28 @@ internal static class CashFlowPostgresScenarios
         Func<Guid, Task<JsonElement>> get, Func<Guid, int, decimal, int, Task<JsonElement>> update,
         Func<Guid, int, Task<JsonElement>> calculateFinancial)
     {
+        await test("PostgreSQL competing PUT fixture preserves a revision containing 60 and 40", () =>
+        {
+            var revision = Guid.Parse("60406040-6040-4040-8040-604060406040");
+            using var json = JsonDocument.Parse(ChangedAllocation(revision, 61m));
+            Check(json.RootElement.GetProperty("expectedAllocationRevision").GetGuid() == revision);
+            var periods = json.RootElement.GetProperty("periods");
+            Check(periods[0].GetProperty("costShare").GetDecimal() == 61m);
+            Check(periods[1].GetProperty("costShare").GetDecimal() == 39m);
+            return Task.CompletedTask;
+        });
+
         await test("PostgreSQL competing PUTs for one revision have exactly one winner", async () =>
         {
             var (model, revision) = await configured(true);
             async Task<int> Put(decimal costShare)
             {
-                var body = Allocation(revision).Replace("60", costShare.ToString(System.Globalization.CultureInfo.InvariantCulture))
-                    .Replace("40", (100m - costShare).ToString(System.Globalization.CultureInfo.InvariantCulture));
-                using var content = new StringContent(body, Encoding.UTF8, "application/json");
+                using var content = new StringContent(ChangedAllocation(revision, costShare), Encoding.UTF8, "application/json");
                 using var response = await client.PutAsync(Flows(model), content);
                 return (int)response.StatusCode;
             }
             var statuses = await Task.WhenAll(Put(61m), Put(62m));
-            Check(statuses.Order().SequenceEqual(new[] { 200, 409 }));
+            Check(statuses.Order().SequenceEqual(new[] { 200, 409 }), $"Expected one successful PUT and one conflict, got {string.Join(", ", statuses)}.");
             var saved = await get(model);
             Check(Revision(saved) != revision && saved.GetProperty("result").ValueKind == JsonValueKind.Null);
             Check(saved.GetProperty("periods")[0].GetProperty("costShare").GetDecimal() == (statuses[0] == 200 ? 61m : 62m));
@@ -113,7 +123,7 @@ internal static class CashFlowPostgresScenarios
         await test("PostgreSQL duration update racing with allocation cannot publish old years as current", async () =>
         {
             var (model, revision) = await configured(true);
-            using var content = new StringContent(Allocation(revision).Replace("60", "61").Replace("40", "39"),
+            using var content = new StringContent(ChangedAllocation(revision, 61m),
                 Encoding.UTF8, "application/json");
             var updateBody = """{"residentialConstructionCost":100000,"commercialConstructionCost":80000,"parkingCost":500000,"residentialSalePrice":200000,"commercialSalePrice":150000,"parkingSalePrice":1000000,"landCost":14000000,"additionalCosts":10000000,"projectDuration":2}""";
             using var parameters = new StringContent(updateBody, Encoding.UTF8, "application/json");
@@ -152,4 +162,10 @@ internal static class CashFlowPostgresScenarios
             }
         });
     }
+
+    private static string ChangedAllocation(Guid revision, decimal firstCostShare) =>
+        Allocation(revision, JsonSerializer.Serialize(new CashFlowAllocationPeriod[]
+        {
+            new(1, firstCostShare, 0m), new(2, 100m - firstCostShare, 20m), new(3, 0m, 80m)
+        }, JsonSerializerOptions.Web));
 }

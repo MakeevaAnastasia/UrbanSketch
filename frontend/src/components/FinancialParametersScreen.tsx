@@ -57,9 +57,11 @@ export function FinancialParametersScreen({ financial: f, sourceData, projectNam
           <div key={field.key} className="min-w-0"><label className="mb-2 block text-sm text-slate-600" htmlFor={'finance-' + field.key}>{field.label}, {field.unit}</label>
             <input id={'finance-' + field.key} name={field.key} type="text" inputMode={field.key === 'projectDuration' ? 'numeric' : 'decimal'} autoComplete="off"
               value={f.draft[field.key]} onChange={event => f.changeField(field.key, event.target.value)} aria-invalid={Boolean(f.errors[field.key])}
-              aria-describedby={[f.errors[field.key] ? 'error-' + field.key : '', field.key.endsWith('AreaOverride') ? 'source-' + field.key : ''].filter(Boolean).join(' ') || undefined}
+              aria-describedby={[f.errors[field.key] ? 'error-' + field.key : '', field.key.endsWith('AreaOverride') ? 'source-' + field.key : '',
+                field.key === 'projectDuration' ? 'finance-duration-hint' : ''].filter(Boolean).join(' ') || undefined}
               className={'w-full rounded-lg border bg-white p-3 text-sm focus:outline-sky-600 disabled:bg-slate-100 ' + (f.errors[field.key] ? 'border-rose-500' : 'border-slate-300')} />
             {field.key.endsWith('AreaOverride') && <p id={'source-' + field.key} className="mt-1 text-sm text-slate-500">{sourceText(field.key)}</p>}
+            {field.key === 'projectDuration' && <p id="finance-duration-hint" className="mt-1 text-sm text-slate-500">Годовые денежные потоки поддерживаются для проектов продолжительностью от 1 до 100 лет.</p>}
             {f.errors[field.key] && <p id={'error-' + field.key} className="mt-1 text-sm text-rose-700">{f.errors[field.key]}</p>}
           </div>)}</div>{group.title === 'Строительные площади' && <p className="hint">Строительные площади используются для расчёта затрат на строительство и могут отличаться от реализуемых площадей концепции. Пустое поле означает отсутствие пользовательского переопределения.</p>}</div>)}</fieldset>
       <div className="mt-6 flex flex-wrap gap-3"><button type="submit" className={button} disabled={Boolean(f.busy) || f.uncertainPost}>{f.busy === 'saving' ? 'Сохранение…' : 'Сохранить'}</button>
